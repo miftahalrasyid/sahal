@@ -9,15 +9,24 @@ from flask_jwt_extended import (
 from api.schemas.auth_schema import (
     RegisterSchema,
     LoginSchema,
+    VerifyEmailSchema,
     TokenResponseSchema,
+    ForgotPasswordSchema,
+    ResetPasswordSchema,
     RefreshResponseSchema,
     MessageResponseSchema,
 )
-from api.services.auth_service import register_user, authenticate_user, AuthError
+from api.services.auth_service import (
+    register_user,
+    verify_user_email,
+    authenticate_user,
+    revoke_token,
+    request_password_reset,
+    reset_user_password,
+    AuthError,
+)
 
 blp = Blueprint("auth", __name__, url_prefix="/api/v1/auth", description="Authentication endpoints")
-
-TOKEN_BLOCKLIST = set()
 
 @blp.route("/register")
 class Register(MethodView):
@@ -30,13 +39,36 @@ class Register(MethodView):
                 password=user_data["password"],
                 role=user_data["role"],
             )
-            return {"message": "User registered successfully."}
+            return {"message": "User registered successfully. Please check your email to verify your account."}
+        except AuthError as err:
+            abort(err.status_code, message=err.message)
+
+@blp.route("/verify-email")
+class VerifyEmail(MethodView):
+    @blp.arguments(VerifyEmailSchema, location="query")
+    @blp.response(200, MessageResponseSchema)
+    def get(self, args):
+        try:
+            verify_user_email(args["token"])
+            return {"message": "Email verified successfully."}
         except AuthError as err:
             abort(err.status_code, message=err.message)
 
 @blp.route("/login")
 class Login(MethodView):
-    @blp.arguments(LoginSchema)
+    @blp.arguments(
+        LoginSchema,
+        examples={
+            "admin": {
+                "summary": "Default Admin Account",
+                "value": {"email": "admin@sahal.com", "password": "Admin1234!"},
+            },
+            "user": {
+                "summary": "Default Regular User Account",
+                "value": {"email": "user@sahal.com", "password": "User1234!"},
+            },
+        },
+    )
     @blp.response(200, TokenResponseSchema)
     def post(self, credentials):
         try:
@@ -63,5 +95,25 @@ class Logout(MethodView):
     @blp.response(200, MessageResponseSchema)
     def post(self):
         jti = get_jwt()["jti"]
-        TOKEN_BLOCKLIST.add(jti)
+        revoke_token(jti)
         return {"message": "Successfully logged out."}
+
+@blp.route("/forgot-password")
+class ForgotPassword(MethodView):
+    @blp.arguments(ForgotPasswordSchema)
+    @blp.response(200, MessageResponseSchema)
+    def post(self, data):
+        request_password_reset(data["email"])
+        return {"message": "If an account with that email exists, a password reset link has been sent."}
+
+@blp.route("/reset-password")
+class ResetPassword(MethodView):
+    @blp.arguments(ResetPasswordSchema)
+    @blp.response(200, MessageResponseSchema)
+    def post(self, data):
+        try:
+            reset_user_password(data["token"], data["new_password"])
+            return {"message": "Password has been reset successfully."}
+        except AuthError as err:
+            abort(err.status_code, message=err.message)
+
