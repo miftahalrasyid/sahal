@@ -1,0 +1,1 @@
+tree -a -I ".venv|__pycache__|.git|.pytest_cache"
