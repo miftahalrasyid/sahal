@@ -1,8 +1,10 @@
 import os
+import sys
 from werkzeug.security import generate_password_hash
 from api import create_app
 from api.extensions import db
 from api.models.user_model import User, UserRole
+from api.models.token_blocklist_model import TokenBlocklist
 from api.utils.sanitizers import canonicalize_email
 
 SEED_USERS = [
@@ -18,10 +20,20 @@ SEED_USERS = [
     },
 ]
 
-def seed_database() -> None:
+def seed_database(reset: bool = False) -> None:
     app = create_app()
 
     with app.app_context():
+        if reset:
+            # Guard against accidentally wiping a production database
+            if os.environ.get("FLASK_ENV") == "production":
+                raise RuntimeError("Refusing to reset database in production!")
+
+            db.session.query(TokenBlocklist).delete()
+            db.session.query(User).delete()
+            db.session.commit()
+            print("[RESET] Cleared existing users and token blocklist.")
+
         created_count = 0
 
         for entry in SEED_USERS:
@@ -36,7 +48,7 @@ def seed_database() -> None:
                 email=clean_email,
                 password_hash=generate_password_hash(entry["password"]),
                 role=entry["role"],
-                is_verified=True,  # Pre-verified so you can log in immediately
+                is_verified=True,
             )
             db.session.add(user)
             created_count += 1
@@ -49,4 +61,5 @@ def seed_database() -> None:
             print("Database already seeded. No changes made.")
 
 if __name__ == "__main__":
-    seed_database()
+    should_reset = "--reset" in sys.argv
+    seed_database(reset=should_reset)
