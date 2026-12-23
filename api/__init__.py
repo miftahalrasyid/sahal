@@ -44,6 +44,7 @@ def create_app(test_config=None):
     app.config["JWT_SECRET_KEY"] = os.environ.get("JWT_SECRET_KEY", "change-me-in-production")
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=15)
     app.config["JWT_REFRESH_TOKEN_EXPIRES"] = timedelta(days=7)
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", app.config["JWT_SECRET_KEY"])
 
     if test_config:
         app.config.update(test_config)
