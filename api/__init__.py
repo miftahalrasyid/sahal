@@ -27,7 +27,9 @@ def create_app(test_config=None):
     app.config["OPENAPI_URL_PREFIX"] = "/"
     app.config["OPENAPI_SWAGGER_UI_PATH"] = "/swagger-ui"
     app.config["OPENAPI_SWAGGER_UI_URL"] = "/static/swagger-ui/"
-
+    app.config["OPENAPI_SWAGGER_UI_CONFIG"] = {
+        "persistAuthorization": True,
+    }
     app.config["API_SPEC_OPTIONS"] = {
         "components": {
             "securitySchemes": {
