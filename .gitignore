@@ -37,3 +37,6 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+build_mushaf_pages.py 
+convert_to_indonesia.py
